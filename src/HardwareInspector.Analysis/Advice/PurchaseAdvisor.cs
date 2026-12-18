@@ -99,6 +99,17 @@ public sealed class PurchaseAdvisor
         if (!s.IsLaptop && (s.DeviceTests.ScreenOk == false || HasSeriousPixelDefects(s)))
             c.Add(S("Màn hình rời bài soi không đạt — trả giá riêng phần màn hoặc không lấy màn.",
                     "The external monitor failed the screen test — negotiate it separately or leave it out."));
+        var sw = s.Software;
+        var rats = sw.RemoteTools.Where(t => t.AutoStart || t.Running).Select(t => t.Name).ToList();
+        if (rats.Count > 0)
+            c.Add(S($"Người bán gỡ {string.Join(", ", rats)} ngay trước mặt bạn — và bạn vẫn nên cài lại Windows sạch.",
+                    $"The seller uninstalls {string.Join(", ", rats)} in front of you — and you should still clean-install Windows."));
+        if (has(new[] { "SW-HOSTS-001", "SW-CERT-001", "SW-PROXY-001", "SW-DEF-001", "SW-CRACK-001", "SW-HOSTS-002" }) || rats.Count > 0)
+            c.Add(S("Cài lại Windows sạch (xoá hết phân vùng) trước khi đăng nhập ngân hàng, ví điện tử, email trên máy này.",
+                    "Clean-install Windows (delete all partitions) before signing in to banking, e-wallets or email on this machine."));
+        if (has(new[] { "SW-CRACK-001" }))
+            c.Add(S("Windows đang dùng crack — nếu người bán rao \"Win bản quyền\" thì trừ tiền key.",
+                    "Windows runs on a crack — if the seller advertised \"genuine Windows\", deduct the price of a key."));
         if (!s.OperatingSystem.IsActivated)
             c.Add(S("Hỏi rõ Windows có bản quyền không — hiện chưa kích hoạt.",
                     "Ask whether Windows is licensed — it is not activated right now."));

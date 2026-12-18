@@ -52,6 +52,7 @@ public sealed class InspectionPipeline : IDisposable
             new BatteryCollector(),
             new DisplayCollector(),
             new OwnershipCollector(),
+            new SoftwareRiskCollector(),
             new UpgradeCapabilityCollector(),
             new ReliabilityScanner(),
             new SensorSnapshotCollector(SensorMonitor)

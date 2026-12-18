@@ -24,6 +24,9 @@ public sealed class SystemSnapshot
     /// <summary>Dấu hiệu máy thuộc tổ chức khác hoặc bị khoá: Autopilot, MDM, domain, BitLocker, mật khẩu BIOS.</summary>
     public OwnershipInfo Ownership { get; set; } = new();
 
+    /// <summary>Phần mềm nguy hiểm người bán để lại: điều khiển từ xa, crack, hosts, proxy, chứng chỉ lạ.</summary>
+    public SoftwareRiskInfo Software { get; set; } = new();
+
     /// <summary>Khả năng nâng cấp RAM và ổ cứng, đọc từ bảng SMBIOS.</summary>
     public UpgradeCapability Upgrade { get; set; } = new();
 

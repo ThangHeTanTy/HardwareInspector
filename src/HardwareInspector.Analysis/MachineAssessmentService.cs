@@ -34,7 +34,8 @@ public sealed class MachineAssessmentService
         [ComponentKind.Battery] = 0.9,
         [ComponentKind.Display] = 0.9,
         [ComponentKind.Motherboard] = 0.8,
-        [ComponentKind.Ownership] = 1.4
+        [ComponentKind.Ownership] = 1.4,
+        [ComponentKind.OperatingSystem] = 0.4
     };
 
     public MachineAssessmentService(IEnumerable<IComponentAnalyzer>? analyzers = null,
@@ -49,7 +50,8 @@ public sealed class MachineAssessmentService
             new BatteryAnalyzer(),
             new DisplayAnalyzer(),
             new MotherboardAnalyzer(),
-            new OwnershipAnalyzer()
+            new OwnershipAnalyzer(),
+            new SoftwareSafetyAnalyzer()
         };
         _trustEngine = trustEngine ?? new SecondHandTrustEngine();
     }

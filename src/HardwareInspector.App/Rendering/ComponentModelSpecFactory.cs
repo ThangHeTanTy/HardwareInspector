@@ -29,6 +29,11 @@ public static class ComponentModelSpecFactory
         ComponentKind.Display => Display(snapshot, 0),
         ComponentKind.Motherboard => Board(snapshot),
         ComponentKind.Ownership => Ownership(snapshot),
+        ComponentKind.OperatingSystem => new ComponentModelSpec(ComponentKind.OperatingSystem)
+        {
+            OwnershipLock = assessment.HasCritical ? Highlight.Fault
+                : assessment.Findings.Any(f => f.Severity >= Severity.Warning) ? Highlight.Warn : Highlight.None
+        },
         _ => new ComponentModelSpec(assessment.Kind)
     };
 

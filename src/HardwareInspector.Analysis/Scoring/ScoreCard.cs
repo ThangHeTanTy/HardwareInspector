@@ -88,6 +88,9 @@ public sealed class ScoreCard
         return this;
     }
 
+    /// <summary>Đã có phát hiện ở mức này trở lên chưa.</summary>
+    public bool HasFindingAtLeast(Severity severity) => _assessment.Findings.Any(f => f.Severity >= severity);
+
     public ScoreCard Headline(string text)
     {
         _assessment.Headline = text;
