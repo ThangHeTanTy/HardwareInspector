@@ -31,6 +31,9 @@ public sealed class PurchaseAdvisor
 
         CollectBlockers(snapshot, a, advice, Has);
         CollectConditions(snapshot, advice, Has);
+        foreach (var x in a.ClaimChecks.Where(x => x.Status == ClaimStatus.Mismatch && !x.Serious))
+            advice.Conditions.Add(S($"{x.Item} không đúng lời rao ({x.Claimed} → thực tế {x.Actual}) — dùng điểm này để trả giá.",
+                                    $"{x.Item} does not match the listing ({x.Claimed} → actually {x.Actual}) — use this to negotiate."));
         CollectCosts(snapshot, advice, Has);
         Decide(a, advice);
         return advice;
@@ -66,6 +69,10 @@ public sealed class PurchaseAdvisor
         if (Has("CPU-ES-001"))
             b.Add(S("CPU là mẫu kỹ thuật (ES/QS), không được bảo hành và có thể chạy không ổn định.",
                     "The CPU is an engineering sample (ES/QS) with no warranty and possible instability."));
+        var lies = a.ClaimChecks.Where(x => x.Status == ClaimStatus.Mismatch && x.Serious).Select(x => x.Item).ToList();
+        if (lies.Count > 0)
+            b.Add(S($"Máy thật không đúng lời rao ở: {string.Join(", ", lies)}. Người bán đã nói sai thông số — đừng tin các lời hứa khác của họ.",
+                    $"The machine does not match the listing for: {string.Join(", ", lies)}. The seller misstated the specs — do not trust their other promises either."));
         if (Has("SSD-NVME-001", "HDD-FAIL-001") && s.StorageDevices.Count == 1)
             b.Add(S("Ổ lưu trữ duy nhất của máy đang tự báo sắp hỏng — dữ liệu và hệ điều hành có thể mất bất cứ lúc nào.",
                     "The machine's only drive is reporting imminent failure — data and the OS can be lost at any moment."));

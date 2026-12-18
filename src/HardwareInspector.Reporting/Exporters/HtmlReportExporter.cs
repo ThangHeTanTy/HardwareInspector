@@ -58,6 +58,7 @@ public sealed class HtmlReportExporter : IReportExporter
             """);
 
         AppendAdvice(sb, a.Advice);
+        AppendClaims(sb, a.ClaimChecks);
         AppendDeviceTests(sb, snapshot.DeviceTests, snapshot.Displays);
 
         // Bảng tổng hợp linh kiện
@@ -270,6 +271,18 @@ public sealed class HtmlReportExporter : IReportExporter
         sb.Append($"<section><h2>{E(S("Thử thiết bị trong ứng dụng", "In-app device tests"))}</h2><table class=\"summary\"><tbody>");
         foreach (var (name, ok, detail) in rows)
             sb.Append($"<tr><td><strong>{E(name)}</strong></td><td>{E(Verdict(ok))}</td><td class=\"note-cell\">{E(detail)}</td></tr>");
+        sb.Append("</tbody></table></section>");
+    }
+
+    private static void AppendClaims(StringBuilder sb, List<Core.Models.Diagnostics.ClaimCheck> checks)
+    {
+        if (checks.Count == 0) return;
+        sb.Append($"<section><h2>{E(S("Đối chiếu lời rao của người bán", "Seller's claims vs. the real machine"))}</h2><table class=\"summary\"><thead><tr>" +
+                  $"<th>{E(S("Mục", "Item"))}</th><th>{E(S("Người bán nói", "Seller says"))}</th><th>{E(S("Máy thật", "Machine has"))}</th><th>{E(S("Kết quả", "Result"))}</th></tr></thead><tbody>");
+        foreach (var c in checks)
+            sb.Append($"<tr><td><strong>{E(c.Item)}</strong></td><td>{E(c.Claimed)}</td><td>{E(c.Actual)}</td>" +
+                      $"<td><strong style=\"color:{c.ColorHex}\">{E(c.StatusText)}</strong>" +
+                      (string.IsNullOrWhiteSpace(c.Note) ? string.Empty : $"<div class=\"note-cell\">{E(c.Note)}</div>") + "</td></tr>");
         sb.Append("</tbody></table></section>");
     }
 

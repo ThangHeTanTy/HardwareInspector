@@ -74,12 +74,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ExportJsonCommand = new RelayCommand(() => ExportAsync(new JsonReportExporter()), () => HasResult && !IsBusy);
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy);
         CopyComponentCommand = new RelayCommand(CopySelectedComponent, () => SelectedComponent is not null);
+        CheckClaimsCommand = new RelayCommand(CheckClaims, () => HasResult && !IsBusy);
+        ClearClaimsCommand = new RelayCommand(ClearClaims);
 
         _selectedLanguage = Loc.Options.First(o => o.Language == Loc.Current);
         _pipeline.BeforeAnalysis = snapshot =>
         {
             foreach (var d in snapshot.Displays) d.OverrideConnection(_portOverrides.Get(d));
             snapshot.DeviceTests = _deviceTests;
+            snapshot.Claims = _claims;
         };
         _ = _pipeline.StartSensorsAsync();
     }
@@ -224,6 +227,57 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ComparisonVerdict = Analysis.Comparison.MachineComparison.Verdict(ranked);
     }
 
+    // --- Đối chiếu lời rao ---
+
+    private readonly Core.Models.Diagnostics.SellerClaims _claims = new();
+
+    public string ClaimCpu { get => _claims.Cpu; set { _claims.Cpu = value ?? string.Empty; OnPropertyChanged(); } }
+    public string ClaimRam { get => _claims.Ram; set { _claims.Ram = value ?? string.Empty; OnPropertyChanged(); } }
+    public string ClaimStorage { get => _claims.Storage; set { _claims.Storage = value ?? string.Empty; OnPropertyChanged(); } }
+    public string ClaimGpu { get => _claims.Gpu; set { _claims.Gpu = value ?? string.Empty; OnPropertyChanged(); } }
+    public string ClaimScreen { get => _claims.Screen; set { _claims.Screen = value ?? string.Empty; OnPropertyChanged(); } }
+    public string ClaimBattery { get => _claims.Battery; set { _claims.Battery = value ?? string.Empty; OnPropertyChanged(); } }
+
+    /// <summary>Chỉ số trong ô chọn tình trạng; thứ tự trùng enum ClaimedCondition.</summary>
+    public int ClaimConditionIndex
+    {
+        get => (int)_claims.Condition;
+        set { _claims.Condition = (Core.Models.Diagnostics.ClaimedCondition)Math.Clamp(value, 0, 3); OnPropertyChanged(); }
+    }
+
+    public ObservableCollection<Core.Models.Diagnostics.ClaimCheck> ClaimChecks { get; } = new();
+    public RelayCommand CheckClaimsCommand { get; }
+    public RelayCommand ClearClaimsCommand { get; }
+
+    /// <summary>Một dòng tóm tắt kết quả đối chiếu.</summary>
+    public string ClaimSummary
+    {
+        get
+        {
+            if (ClaimChecks.Count == 0) return Ui["Claims.None"];
+            var serious = ClaimChecks.Count(c => c.Status == Core.Models.Diagnostics.ClaimStatus.Mismatch && c.Serious);
+            var minor = ClaimChecks.Count(c => c.Status == Core.Models.Diagnostics.ClaimStatus.Mismatch && !c.Serious);
+            if (serious > 0) return string.Format(Ui["Claims.SummaryLie"], serious);
+            if (minor > 0) return string.Format(Ui["Claims.SummaryMinor"], minor);
+            return Ui["Claims.SummaryOk"];
+        }
+    }
+
+    /// <summary>Chấm lại với lời rao vừa nhập — chỉ đọc lại ảnh chụp đã có, không quét lại máy.</summary>
+    private void CheckClaims()
+    {
+        if (_snapshot is null) return;
+        _snapshot.Claims = _claims;
+        RebuildLocalizedContent();
+    }
+
+    private void ClearClaims()
+    {
+        ClaimCpu = ClaimRam = ClaimStorage = ClaimGpu = ClaimScreen = ClaimBattery = string.Empty;
+        ClaimConditionIndex = 0;
+        if (_snapshot is not null) CheckClaims();
+    }
+
     /// <summary>Kết quả thử thiết bị dùng chung giữa cửa sổ thử thiết bị và chế độ từng bước.</summary>
     public Core.Models.Diagnostics.DeviceTestResult DeviceTests => _deviceTests;
 
@@ -258,9 +312,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             Set(ref _assessment, value);
             RefreshOverviewModel();
+            ClaimChecks.Clear();
+            if (value is not null) foreach (var c in value.ClaimChecks) ClaimChecks.Add(c);
+            OnPropertyChanged(nameof(ClaimSummary));
             OnPropertyChanged(nameof(HasResult));
             OnPropertyChanged(nameof(VerdictRowHeight));
             SaveComparisonCommand.RaiseCanExecuteChanged();
+            CheckClaimsCommand.RaiseCanExecuteChanged();
             OnPropertyChanged(nameof(OverallScoreText));
             OnPropertyChanged(nameof(OverallRatingText));
             OnPropertyChanged(nameof(OverallColor));
@@ -425,6 +483,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ExportHtmlCommand.RaiseCanExecuteChanged();
             ExportJsonCommand.RaiseCanExecuteChanged();
             CancelCommand.RaiseCanExecuteChanged();
+            CheckClaimsCommand.RaiseCanExecuteChanged();
         }
     }
 

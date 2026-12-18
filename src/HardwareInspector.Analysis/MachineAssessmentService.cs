@@ -91,6 +91,8 @@ public sealed class MachineAssessmentService
         assessment.OverallRating = RatingScale.FromScore(assessment.OverallScore);
         assessment.Trust = _trustEngine.Evaluate(snapshot, assessment.Components);
         assessment.Summary = BuildSummary(assessment);
+        try { assessment.ClaimChecks.AddRange(HardwareInspector.Analysis.Advice.ClaimVerifier.Verify(snapshot, assessment)); }
+        catch { }
         try { assessment.Advice = _advisor.Advise(snapshot, assessment); }
         catch { }
 
