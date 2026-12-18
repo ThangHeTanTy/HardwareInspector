@@ -69,6 +69,9 @@ public sealed class PurchaseAdvisor
         if (Has("CPU-ES-001"))
             b.Add(S("CPU là mẫu kỹ thuật (ES/QS), không được bảo hành và có thể chạy không ổn định.",
                     "The CPU is an engineering sample (ES/QS) with no warranty and possible instability."));
+        if (Has("SSD-FAKE-001", "SSD-FAKE-002"))
+            b.Add(S("Ổ lưu trữ là hàng nhái hoặc khai khống dung lượng — dữ liệu ghi vào sẽ mất, và người bán đã cố tình lừa.",
+                    "The drive is counterfeit or fakes its capacity — data written to it gets lost, and the seller set out to deceive."));
         var lies = a.ClaimChecks.Where(x => x.Status == ClaimStatus.Mismatch && x.Serious).Select(x => x.Item).ToList();
         if (lies.Count > 0)
             b.Add(S($"Máy thật không đúng lời rao ở: {string.Join(", ", lies)}. Người bán đã nói sai thông số — đừng tin các lời hứa khác của họ.",
@@ -99,6 +102,12 @@ public sealed class PurchaseAdvisor
         if (!s.IsLaptop && (s.DeviceTests.ScreenOk == false || HasSeriousPixelDefects(s)))
             c.Add(S("Màn hình rời bài soi không đạt — trả giá riêng phần màn hoặc không lấy màn.",
                     "The external monitor failed the screen test — negotiate it separately or leave it out."));
+        if (has(new[] { "SSD-ODO-001" }))
+            c.Add(S("Bộ đếm giờ của ổ đã bị xoá — đừng tin lời \"ổ mới\", trả giá như ổ đã dùng.",
+                    "The drive's hour counter was wiped — do not believe \"new drive\" claims; pay a used-drive price."));
+        if (has(new[] { "BAT-FAKE-001", "BAT-RESET-001" }))
+            c.Add(S("Pin có dấu hiệu bị độ chip hoặc thay cell — chạy bài đo pin xả thật trước khi chốt giá.",
+                    "The battery shows signs of a reset chip or rebuilt cells — run the real drain test before agreeing a price."));
         var sw = s.Software;
         var rats = sw.RemoteTools.Where(t => t.AutoStart || t.Running).Select(t => t.Name).ToList();
         if (rats.Count > 0)

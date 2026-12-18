@@ -130,6 +130,35 @@ public sealed class BatteryAnalyzer : IComponentAnalyzer
         if (battery.EstimatedRuntimeMinutes is { } runtime)
             card.Metric(S("Thời lượng ước tính còn lại", "Estimated runtime left"), S($"{runtime} phút", $"{runtime} min"));
 
+        AnalyzeTampering(card, battery);
+
         return card.Build();
+    }
+
+    /// <summary>
+    /// Pin bị "độ": chip quản lý pin (BMS) được nạp lại số liệu để báo như pin mới, hoặc pin nhái
+    /// khai dung lượng lớn hơn thiết kế. Thợ thay cell rẻ rồi reset chip là chiêu phổ biến.
+    /// </summary>
+    private void AnalyzeTampering(ScoreCard card, Core.Models.Components.BatteryInfo b)
+    {
+        if (b.DesignCapacityMwh > 0 && b.FullChargeCapacityMwh > b.DesignCapacityMwh * 1.08)
+            card.Add("BAT-FAKE-001", Kind, Severity.Warning,
+                S($"Pin khai dung lượng {b.HealthPercent:0}% so với thiết kế — cao bất thường", $"The battery claims {b.HealthPercent:0}% of design capacity — abnormally high"),
+                S("Pin thật mới xuất xưởng chỉ nhỉnh hơn thiết kế vài phần trăm. Vượt xa như vậy là chip pin bị nạp số liệu sai hoặc pin nhái — con số % sức khoẻ không đáng tin.",
+                  "A genuine new battery is at most a few percent above design. This far above means the battery chip was reprogrammed or the pack is a knock-off — the health % cannot be trusted."),
+                S("Chạy bài Đo pin xả thật trong Thử thiết bị để biết thời lượng thực.", "Run the real battery-drain test in Device tests to learn the actual runtime."),
+                penalty: 15, confidence: 0.7, source: EvidenceSource.Wmi);
+
+        if (b.ManufactureDate is { } made && (DateTime.Now - made).TotalDays > 730 &&
+            b.CycleCount is { } cycles and <= 3 && b.HealthPercent is >= 99)
+            card.Add("BAT-RESET-001", Kind, Severity.Notice,
+                S("Pin đã sản xuất hơn 2 năm nhưng báo như mới tinh", "The battery is over 2 years old but reports as brand new"),
+                S($"Sản xuất {made:MM/yyyy}, {cycles} chu kỳ sạc, sức khoẻ {b.HealthPercent:0}%. Pin để kho 2 năm vẫn tự chai vài phần trăm; " +
+                  "báo hoàn hảo như vậy thường là pin được thay cell và reset chip, hoặc pin thay thế không chính hãng.",
+                  $"Made {made:MM/yyyy}, {cycles} cycles, {b.HealthPercent:0}% health. Even a battery sitting in storage for 2 years loses a few percent; " +
+                  "a perfect report like this usually means rebuilt cells with a reset chip, or a non-genuine replacement."),
+                S("Hỏi người bán pin đã thay chưa, thay ở đâu. Chạy bài Đo pin xả thật để kiểm tra thời lượng.",
+                  "Ask whether the battery was replaced and where. Run the real battery-drain test to check runtime."),
+                penalty: 5, confidence: 0.6, source: EvidenceSource.Wmi);
     }
 }

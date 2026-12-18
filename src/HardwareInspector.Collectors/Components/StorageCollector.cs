@@ -66,6 +66,10 @@ public sealed class StorageCollector : IInfoCollector
     private static void ReadHealth(StorageDeviceInfo device)
     {
         var preferNvme = device.BusType.Contains("NVMe", StringComparison.OrdinalIgnoreCase);
+        if (preferNvme)
+        {
+            try { NvmeHealthReader.TryReadIdentify(device); } catch { }
+        }
 
         var succeeded = preferNvme
             ? NvmeHealthReader.TryPopulate(device) || AtaSmartReader.TryPopulate(device)

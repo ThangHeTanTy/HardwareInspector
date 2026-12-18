@@ -56,6 +56,15 @@ public sealed class StorageDeviceInfo
     };
 
     // --- Tuổi thọ ---
+    /// <summary>
+    /// Mã hãng PCI mà chính bộ điều khiển NVMe khai trong Identify Controller (0x144D = Samsung).
+    /// Không sửa được bằng cách đổi tên ổ trong Windows, nên là cách soi ổ nhái hãng.
+    /// </summary>
+    public ushort? NvmePciVendorId { get; set; }
+    public ushort? NvmeSubsystemVendorId { get; set; }
+    /// <summary>Tên model bộ điều khiển tự khai trong Identify Controller.</summary>
+    public string? NvmeIdentifyModel { get; set; }
+
     public long? PowerOnHours { get; set; }
     public long? PowerCycleCount { get; set; }
     public int? PercentageUsed { get; set; }

@@ -63,7 +63,11 @@ public sealed class StorageAnalyzer : IComponentAnalyzer
             .MetricIf(d.SpindleSpeedRpm is > 0, S("Tốc độ vòng quay", "Spindle speed"), $"{d.SpindleSpeedRpm} rpm")
             .Metric("Firmware", d.FirmwareRevision.OrDash())
             .Metric("Serial", FormatHelpers.Mask(d.SerialNumber))
-            .MetricIf(d.SmartSource is not null, S("Nguồn dữ liệu sức khoẻ", "Health data source"), d.SmartSource.OrDash());
+            .MetricIf(d.SmartSource is not null, S("Nguồn dữ liệu sức khoẻ", "Health data source"), d.SmartSource.OrDash())
+            .MetricIf(d.NvmePciVendorId is not null, S("Hãng chip điều khiển (NVMe)", "Controller vendor (NVMe)"),
+                () => $"{ControllerVendorName(d.NvmePciVendorId!.Value)} (0x{d.NvmePciVendorId:X4})");
+
+        AnalyzeCounterfeit(card, d);
 
         if (!d.SmartAvailable)
         {
@@ -84,6 +88,7 @@ public sealed class StorageAnalyzer : IComponentAnalyzer
         AnalyzeLifetime(card, d);
         AnalyzeDefects(card, d);
         AnalyzeTemperature(card, d);
+        AnalyzeCounterReset(card, d);
 
         foreach (var f in snapshot.ReliabilityFindings.Where(f => f.Component == ComponentKind.Storage))
             card.Add(f);
@@ -307,6 +312,92 @@ public sealed class StorageAnalyzer : IComponentAnalyzer
     /// thế hệ PCIe và số làn, nên suy ra được băng thông trần mà không cần
     /// đọc thanh ghi cấu hình PCI.
     /// </summary>
+    /// <summary>Mã hãng PCI của các hãng tự làm chip điều khiển SSD.</summary>
+    private static string ControllerVendorName(ushort vid) => vid switch
+    {
+        0x144D => "Samsung",
+        0x15B7 => "Western Digital / SanDisk",
+        0x1C5C => "SK hynix",
+        0x8086 => "Intel",
+        0x1344 => "Micron",
+        0x1E0F => "Kioxia",
+        0x1179 => "Toshiba",
+        0x1987 => "Phison",
+        0x126F => "Silicon Motion",
+        0x1E4B => "Maxio",
+        0x1CC1 => "ADATA",
+        0x10EC => "Realtek",
+        0x1D79 => "Transcend",
+        0x1E49 => "YMTC",
+        0x1B4B => "Marvell",
+        0x1D97 => "Shenzhen Longsys",
+        _ => S("Hãng khác", "Other")
+    };
+
+    /// <summary>
+    /// Ổ nhái nhãn hãng lớn. Samsung và SK hynix chỉ dùng chip điều khiển do chính họ làm,
+    /// nên ổ mang tên Samsung mà chip khai mã Phison/Maxio/Realtek là hàng dán nhãn.
+    /// Ổ SATA Samsung bán lẻ (850/860/870 EVO/PRO/QVO) dùng firmware dạng xxx0nB6Q;
+    /// firmware khác kiểu này thường gặp ở ổ nhái nạp firmware chung.
+    /// </summary>
+    private void AnalyzeCounterfeit(ScoreCard card, StorageDeviceInfo d)
+    {
+        var model = d.Model.ToUpperInvariant();
+        if (d.NvmePciVendorId is { } vid)
+        {
+            ushort? expected = model.Contains("SAMSUNG") || model.StartsWith("MZ") ? (ushort)0x144D
+                : model.Contains("HYNIX") || model.StartsWith("HFM") || model.Contains("PLATINUM P41") || model.Contains("GOLD P31") ? (ushort)0x1C5C
+                : null;
+            if (expected is { } e && vid != e && d.NvmeSubsystemVendorId != e)
+                card.Add("SSD-FAKE-002", Kind, Severity.Critical,
+                    S($"Ổ mang tên {d.Model} nhưng chip điều khiển là của {ControllerVendorName(vid)}",
+                      $"The drive is named {d.Model} but its controller is made by {ControllerVendorName(vid)}"),
+                    S($"Chính bộ điều khiển NVMe khai mã hãng 0x{vid:X4} ({ControllerVendorName(vid)}), trong khi hãng trên nhãn chỉ dùng chip của chính họ (0x{e:X4}). " +
+                      "Đây là ổ rẻ tiền dán nhãn hãng lớn — tốc độ, độ bền và dung lượng thật đều không như quảng cáo.",
+                      $"The NVMe controller itself reports vendor 0x{vid:X4} ({ControllerVendorName(vid)}), while the brand on the label only uses its own chips (0x{e:X4}). " +
+                      "This is a cheap drive relabelled as a big brand — speed, endurance and real capacity will not be as advertised."),
+                    S("Chạy bài Kiểm tra dung lượng thật trong Thử thiết bị. Tính ổ này như ổ không thương hiệu, hoặc yêu cầu thay ổ chính hãng.",
+                      "Run the real-capacity test in Device tests. Value this as a no-name drive, or ask for a genuine one."),
+                    penalty: 40, confidence: 0.85, source: EvidenceSource.SmartNvme);
+        }
+
+        if (model.Contains("SAMSUNG SSD") && (model.Contains("EVO") || model.Contains("PRO") || model.Contains("QVO")) &&
+            !d.BusType.Contains("NVMe", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(d.FirmwareRevision) &&
+            !System.Text.RegularExpressions.Regex.IsMatch(d.FirmwareRevision.Trim().ToUpperInvariant(), @"^[A-Z0-9]{5}B6Q$"))
+            card.Add("SSD-FAKE-003", Kind, Severity.Warning,
+                S($"Firmware {d.FirmwareRevision} không giống firmware Samsung bán lẻ", $"Firmware {d.FirmwareRevision} does not look like Samsung retail firmware"),
+                S("Ổ SATA Samsung 850/860/870 chính hãng luôn có firmware dạng ...B6Q (ví dụ SVT02B6Q). Firmware khác kiểu này là dấu hiệu ổ nhái nạp firmware chung.",
+                  "Genuine Samsung 850/860/870 SATA drives always carry firmware shaped like ...B6Q (e.g. SVT02B6Q). Anything else suggests a fake running generic firmware."),
+                S("Chạy bài Kiểm tra dung lượng thật và so tem, mã QR trên nhãn với trang samsung.com.",
+                  "Run the real-capacity test and check the label's sticker and QR code against samsung.com."),
+                penalty: 20, confidence: 0.7, source: EvidenceSource.SmartAta);
+    }
+
+    /// <summary>
+    /// Bộ đếm giờ bị reset: ổ "mới tinh" theo số giờ nhưng đã ghi hàng TB hoặc đã mòn vài phần trăm.
+    /// Ổ thật không thể ghi 2 TB trong vài chục giờ dùng bình thường; người bán đã dùng công cụ
+    /// của nhà máy để xoá bộ đếm giờ và bán như ổ mới.
+    /// </summary>
+    private void AnalyzeCounterReset(ScoreCard card, StorageDeviceInfo d)
+    {
+        if (d.PowerOnHours is not { } hours || hours >= 100) return;
+        var tbw = d.TeraBytesWritten ?? 0;
+        var used = d.PercentageUsed ?? 0;
+        var inconsistent = (hours < 50 && tbw > 2) || used >= 5 || (d.PowerCycleCount is { } pc && pc > 50 * Math.Max(1, hours));
+        if (!inconsistent) return;
+        card.Add("SSD-ODO-001", Kind, Severity.Warning,
+            S("Bộ đếm giờ chạy của ổ có dấu hiệu bị xoá", "The drive's power-on counter looks reset"),
+            S($"Ổ khai mới chạy {hours} giờ nhưng đã ghi {tbw:0.#} TB, mòn {used}%" +
+              (d.PowerCycleCount is { } c ? $", {c} lần bật" : string.Empty) +
+              ". Các con số này không thể đi cùng nhau ở ổ dùng thật — bộ đếm giờ đã bị can thiệp để ổ trông như mới.",
+              $"The drive claims only {hours} hours of use but has written {tbw:0.#} TB and is {used}% worn" +
+              (d.PowerCycleCount is { } c2 ? $", {c2} power-ons" : string.Empty) +
+              ". These numbers cannot go together on a real drive — the hour counter was tampered with to look new."),
+            S("Đừng trả giá ổ mới. Tính tuổi ổ theo lượng đã ghi và % mòn, không theo số giờ.",
+              "Do not pay a new-drive price. Judge the drive's age by data written and wear, not by hours."),
+            penalty: 15, confidence: 0.75, source: d.BusType.Contains("NVMe", StringComparison.OrdinalIgnoreCase) ? EvidenceSource.SmartNvme : EvidenceSource.SmartAta);
+    }
+
     private static void AppendUpgradeMetrics(ComponentAssessment assessment, SystemSnapshot snapshot)
     {
         var up = snapshot.Upgrade;
