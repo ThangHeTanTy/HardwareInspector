@@ -68,6 +68,7 @@ public sealed class StorageAnalyzer : IComponentAnalyzer
                 () => $"{ControllerVendorName(d.NvmePciVendorId!.Value)} (0x{d.NvmePciVendorId:X4})");
 
         AnalyzeCounterfeit(card, d);
+        AnalyzeCapacityTest(card, d, snapshot);
 
         if (!d.SmartAvailable)
         {
@@ -371,6 +372,34 @@ public sealed class StorageAnalyzer : IComponentAnalyzer
                 S("Chạy bài Kiểm tra dung lượng thật và so tem, mã QR trên nhãn với trang samsung.com.",
                   "Run the real-capacity test and check the label's sticker and QR code against samsung.com."),
                 penalty: 20, confidence: 0.7, source: EvidenceSource.SmartAta);
+    }
+
+    /// <summary>Kết quả bài ghi-đọc lại dung lượng thật người dùng đã chạy trên ổ này.</summary>
+    private void AnalyzeCapacityTest(ScoreCard card, StorageDeviceInfo d, SystemSnapshot snapshot)
+    {
+        var r = snapshot.DeviceTests.CapacityTests
+            .Where(t => t.DiskIndex == d.DeviceIndex)
+            .OrderByDescending(t => t.FinishedAt).FirstOrDefault();
+        if (r is null) return;
+
+        card.Metric(S("Kiểm dung lượng thật", "Real capacity test"), r.Summary, null,
+            r.Failed ? Severity.Critical : r.Passed ? Severity.Info : Severity.Notice);
+
+        if (r.Failed)
+            card.Add("SSD-FAKE-001", Kind, Severity.Critical,
+                S("Ổ không lưu được đủ dữ liệu như dung lượng khai — ổ nhái hoặc hỏng chip nhớ",
+                  "The drive cannot hold the data its capacity claims — counterfeit or failing flash"),
+                S($"{r.Summary}. Dữ liệu ghi vào vùng này đọc lại đã sai: file chép vào sẽ hỏng mà Windows không hề báo. " +
+                  "Đây là cách ổ nhái khai khống dung lượng.",
+                  $"{r.Summary}. Data written there reads back wrong: copied files get corrupted without any warning from Windows. " +
+                  "This is how fake drives inflate their capacity."),
+                S("Không mua máy với ổ này. Nếu vẫn mua, bắt buộc thay ổ chính hãng và trừ toàn bộ giá ổ.",
+                  "Do not buy the machine with this drive. If you still do, the drive must be replaced and its full price deducted."),
+                penalty: 70, confidence: r.CacheBypassed ? 0.95 : 0.8, source: EvidenceSource.Benchmark);
+        else if (r.Passed && r.FullTest)
+            card.Add("SSD-CAP-OK", Kind, Severity.Info,
+                S("Dung lượng thật đã được kiểm: đúng", "Real capacity verified: correct"),
+                r.Summary, penalty: 0, confidence: 0.95, source: EvidenceSource.Benchmark);
     }
 
     /// <summary>

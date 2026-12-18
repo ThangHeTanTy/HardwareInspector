@@ -12,7 +12,7 @@ using static HardwareInspector.Core.Localization.Loc;
 namespace HardwareInspector.App.Views.DeviceTest;
 
 /// <summary>Các bài thử trong cửa sổ, để chế độ kiểm tra từng bước mở thẳng đúng bài.</summary>
-public enum DeviceTestTab { Keyboard, Pointer, Speakers, Microphone, Camera, Usb, Wireless, Screen, Battery }
+public enum DeviceTestTab { Keyboard, Pointer, Speakers, Microphone, Camera, Usb, Wireless, Screen, Battery, Capacity }
 
 /// <summary>
 /// Thử các thiết bị vào ra mà người mua hay bỏ sót: bàn phím, touchpad/chuột, loa, micro, webcam.
@@ -70,6 +70,7 @@ public sealed class DeviceTestWindow : Window
         AddTab(DeviceTestTab.Wireless, "Wi-Fi & Bluetooth", BuildWireless());
         AddTab(DeviceTestTab.Screen, S("Màn hình", "Screen"), BuildScreen());
         if (_isLaptop) AddTab(DeviceTestTab.Battery, S("Pin", "Battery"), BuildBattery());
+        AddTab(DeviceTestTab.Capacity, S("Dung lượng thật của ổ", "Real drive capacity"), BuildCapacity());
         _tabs.SelectionChanged += (_, e) => { if (e.Source == _tabs) UpdateHook(); };
 
         var close = new Button { Content = S("Xong — lưu kết quả", "Done — save results"), Padding = new Thickness(16, 6, 16, 6) };
@@ -639,6 +640,172 @@ public sealed class DeviceTestWindow : Window
     }
 
     // ==================================================================
+    // Dung lượng thật của ổ
+    // ==================================================================
+
+    private ComboBox _capDrive = null!, _capMode = null!;
+    private Button _capStart = null!, _capStop = null!;
+    private ProgressBar _capProgress = null!;
+    private TextBlock _capStatus = null!;
+    private readonly StackPanel _capLog = new();
+    private CancellationTokenSource? _capCts;
+
+    private sealed record DriveChoice(string Root, string Label, bool IsSystem, bool Removable)
+    {
+        public override string ToString() => Label;
+    }
+
+    private UIElement BuildCapacity()
+    {
+        _capDrive = new ComboBox { MinWidth = 320, Margin = new Thickness(8, 0, 16, 0) };
+        _capMode = new ComboBox { MinWidth = 220, Margin = new Thickness(8, 0, 16, 0) };
+        _capMode.Items.Add(S("Thử nhanh (4 GB)", "Quick (4 GB)"));
+        _capMode.Items.Add(S("Toàn bộ vùng trống (chính xác)", "All free space (accurate)"));
+        _capMode.SelectedIndex = 1;
+        RefreshDrives();
+
+        var refresh = new Button { Content = S("Làm mới", "Refresh"), Padding = new Thickness(12, 4, 12, 4) };
+        refresh.Click += (_, _) => RefreshDrives();
+        _capStart = new Button { Content = S("Bắt đầu kiểm", "Start test"), Padding = new Thickness(16, 6, 16, 6), Margin = new Thickness(0, 0, 8, 0) };
+        _capStop = new Button { Content = S("Dừng", "Stop"), Padding = new Thickness(16, 6, 16, 6), IsEnabled = false };
+        _capStart.Click += async (_, _) => await StartCapacityTest();
+        _capStop.Click += (_, _) => _capCts?.Cancel();
+
+        _capProgress = new ProgressBar { Height = 14, Minimum = 0, Maximum = 100, Margin = new Thickness(0, 10, 0, 6) };
+        _capStatus = new TextBlock { Foreground = BrText, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
+
+        var row1 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        row1.Children.Add(new TextBlock { Text = S("Ổ cần kiểm:", "Drive to test:"), Foreground = BrText, VerticalAlignment = VerticalAlignment.Center });
+        row1.Children.Add(_capDrive);
+        row1.Children.Add(refresh);
+        var row2 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        row2.Children.Add(new TextBlock { Text = S("Mức kiểm:", "Mode:"), Foreground = BrText, VerticalAlignment = VerticalAlignment.Center });
+        row2.Children.Add(_capMode);
+        row2.Children.Add(_capStart);
+        row2.Children.Add(_capStop);
+
+        var top = new StackPanel();
+        top.Children.Add(Hint(S(
+            "Ổ nhái (SSD, USB, thẻ nhớ) khai 1–2 TB nhưng thật chỉ có vài chục GB: Windows vẫn hiện đủ dung lượng, chép file vẫn chạy, " +
+            "chỉ tới khi mở lại mới thấy file hỏng. Bài này lấp vùng trống của ổ bằng dữ liệu đánh số rồi đọc lại từng khối. " +
+            "Không xoá file có sẵn; file thử tự xoá khi xong. Chế độ \"Toàn bộ vùng trống\" mới bắt được ổ nhái — " +
+            "mất khoảng 1–3 phút mỗi 10 GB với SSD, lâu hơn nhiều với USB/thẻ nhớ.",
+            "Fake drives (SSDs, USB sticks, memory cards) claim 1–2 TB but really hold a few dozen GB: Windows shows the full size and copying works, " +
+            "until you reopen the files and find them corrupted. This test fills the drive's free space with numbered data and reads every block back. " +
+            "Existing files are not touched; test files are deleted at the end. Only \"All free space\" reliably catches fakes — " +
+            "about 1–3 minutes per 10 GB on an SSD, much longer on USB sticks and cards.")));
+        top.Children.Add(row1);
+        top.Children.Add(row2);
+        top.Children.Add(_capProgress);
+        top.Children.Add(_capStatus);
+
+        var panel = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        panel.Children.Add(top);
+        panel.Children.Add(new ScrollViewer { Content = _capLog, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 12, 0, 0) });
+        foreach (var r in _result.CapacityTests) AppendCapacityLog(r);
+        return Card(panel);
+    }
+
+    private void RefreshDrives()
+    {
+        _capDrive.Items.Clear();
+        var system = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
+        foreach (var d in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (!d.IsReady || d.DriveType is not (DriveType.Fixed or DriveType.Removable)) continue;
+                var isSystem = string.Equals(d.RootDirectory.FullName, system, StringComparison.OrdinalIgnoreCase);
+                var label = $"{d.RootDirectory.FullName}  {(string.IsNullOrWhiteSpace(d.VolumeLabel) ? string.Empty : d.VolumeLabel + "  ")}" +
+                            S($"— {d.TotalSize / 1e9:0} GB, trống {d.AvailableFreeSpace / 1e9:0} GB", $"— {d.TotalSize / 1e9:0} GB, {d.AvailableFreeSpace / 1e9:0} GB free") +
+                            (d.DriveType == DriveType.Removable ? S(" (USB/thẻ nhớ)", " (USB/card)") : string.Empty) +
+                            (isSystem ? S(" (ổ Windows)", " (Windows drive)") : string.Empty);
+                _capDrive.Items.Add(new DriveChoice(d.RootDirectory.FullName, label, isSystem, d.DriveType == DriveType.Removable));
+            }
+            catch { }
+        }
+        if (_capDrive.Items.Count > 0) _capDrive.SelectedIndex = 0;
+    }
+
+    private async Task StartCapacityTest()
+    {
+        if (_capDrive.SelectedItem is not DriveChoice drive) return;
+        var full = _capMode.SelectedIndex == 1;
+
+        var warning = S(
+            $"Bài thử sẽ ghi tạm {(full ? "gần hết dung lượng trống" : "4 GB")} lên ổ {drive.Root}, rồi tự xoá khi xong.\n\n" +
+            "File có sẵn không bị đụng tới, nhưng trong lúc chạy ổ gần như đầy" +
+            (drive.IsSystem ? " — trên ổ Windows, hãy đóng các ứng dụng khác." : ".") + "\n\nTiếp tục?",
+            $"The test will temporarily write {(full ? "almost all free space" : "4 GB")} to {drive.Root}, then delete it.\n\n" +
+            "Existing files are not touched, but the drive will be nearly full while it runs" +
+            (drive.IsSystem ? " — on the Windows drive, close other applications." : ".") + "\n\nContinue?");
+        if (MessageBox.Show(this, warning, S("Kiểm dung lượng thật", "Real capacity test"), MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
+            return;
+
+        _capCts = new CancellationTokenSource();
+        _capStart.IsEnabled = false;
+        _capStop.IsEnabled = true;
+        _capDrive.IsEnabled = _capMode.IsEnabled = false;
+        _capProgress.Value = 0;
+        _capStatus.Foreground = BrText;
+        _capStatus.Text = S("Đang chuẩn bị…", "Preparing…");
+
+        var progress = new Progress<(double Percent, string Text)>(p =>
+        {
+            _capProgress.Value = p.Percent;
+            _capStatus.Text = p.Text;
+        });
+
+        try
+        {
+            var result = await Benchmark.StorageCapacityVerifier.RunAsync(drive.Root, full ? null : 4L << 30, progress, _capCts.Token);
+            result.IsRemovable = drive.Removable;
+            await Task.Run(() => ResolveDisk(result));
+
+            _result.CapacityTests.RemoveAll(r => string.Equals(r.DriveRoot, result.DriveRoot, StringComparison.OrdinalIgnoreCase));
+            _result.CapacityTests.Add(result);
+            _capStatus.Text = result.Summary;
+            _capStatus.Foreground = result.Failed ? Hex("#E5544B") : result.Passed ? Hex("#2FBF71") : Hex("#F4A259");
+            AppendCapacityLog(result);
+        }
+        finally
+        {
+            _capCts.Dispose();
+            _capCts = null;
+            _capStart.IsEnabled = true;
+            _capStop.IsEnabled = false;
+            _capDrive.IsEnabled = _capMode.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Tra phân vùng thuộc đĩa vật lý nào, để gắn kết quả đúng vào ổ trong bảng linh kiện.</summary>
+    private static void ResolveDisk(CapacityTestResult r)
+    {
+        try
+        {
+            var letter = r.DriveRoot.TrimEnd('\\', ':');
+            var part = WmiQuery.QuerySingle($"SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter = '{letter}'", @"root\Microsoft\Windows\Storage");
+            if (part is null) return;
+            r.DiskIndex = part.Int("DiskNumber", -1) is var n and >= 0 ? n : null;
+            if (r.DiskIndex is { } index)
+                r.DiskModel = WmiQuery.QuerySingle($"SELECT Model FROM Win32_DiskDrive WHERE Index = {index}")?.Str("Model");
+        }
+        catch { }
+    }
+
+    private void AppendCapacityLog(CapacityTestResult r)
+    {
+        _capLog.Children.Insert(0, new TextBlock
+        {
+            Text = $"{r.FinishedAt:HH:mm:ss}  {r.DriveRoot}{(r.DiskModel is null ? string.Empty : $" ({r.DiskModel})")} — {r.Summary}" +
+                   (r.CacheBypassed ? string.Empty : S(" · không bỏ qua được bộ đệm, kết quả kém tin cậy hơn", " · cache could not be bypassed; result is less reliable")),
+            Foreground = r.Failed ? Hex("#E5544B") : r.Passed ? Hex("#2FBF71") : BrDim,
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4)
+        });
+    }
+
+    // ==================================================================
     // Cổng USB
     // ==================================================================
 
@@ -934,6 +1101,7 @@ public sealed class DeviceTestWindow : Window
     private void Finish()
     {
         _timer.Stop();
+        _capCts?.Cancel();
         if (_batteryTimer is not null) FinishBatteryTest();
         _usbTimer?.Stop();
         _hook.Dispose();

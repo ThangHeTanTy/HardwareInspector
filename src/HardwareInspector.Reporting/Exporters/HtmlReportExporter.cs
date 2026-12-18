@@ -268,6 +268,10 @@ public sealed class HtmlReportExporter : IReportExporter
                 S($"Dùng được khoảng {hours:0.0} giờ ở {t.BatteryDrainWatts:0.0} W, đo {t.BatteryTestMinutes:0} phút",
                   $"About {hours:0.0} h at {t.BatteryDrainWatts:0.0} W, measured over {t.BatteryTestMinutes:0} min")));
 
+        foreach (var c in t.CapacityTests)
+            rows.Add((S($"Dung lượng thật {c.DriveRoot}", $"Real capacity {c.DriveRoot}") + (c.DiskModel is null ? string.Empty : $" ({c.DiskModel})"),
+                c.Failed ? false : c.Passed ? true : null, c.Summary));
+
         sb.Append($"<section><h2>{E(S("Thử thiết bị trong ứng dụng", "In-app device tests"))}</h2><table class=\"summary\"><tbody>");
         foreach (var (name, ok, detail) in rows)
             sb.Append($"<tr><td><strong>{E(name)}</strong></td><td>{E(Verdict(ok))}</td><td class=\"note-cell\">{E(detail)}</td></tr>");

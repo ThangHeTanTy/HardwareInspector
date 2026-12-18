@@ -70,11 +70,14 @@ public sealed class DeviceTestResult
     public double? BatteryRuntimeHours { get; set; }
 
     // --- Webcam ---
+    /// <summary>Các lần kiểm dung lượng thật đã chạy, mỗi ổ giữ lần gần nhất.</summary>
+    public List<CapacityTestResult> CapacityTests { get; } = new();
+
     public List<string> Cameras { get; } = new();
     public bool? CameraOk { get; set; }
 
     public bool Any =>
         KeyboardOk.HasValue || TouchpadOk.HasValue || SpeakerLeftOk.HasValue || SpeakerRightOk.HasValue ||
         MicOk.HasValue || CameraOk.HasValue || BatteryRuntimeHours.HasValue || UsbOk.HasValue ||
-        WifiOk.HasValue || BluetoothOk.HasValue || ScreenOk.HasValue || PixelDefects.Count > 0;
+        WifiOk.HasValue || BluetoothOk.HasValue || ScreenOk.HasValue || PixelDefects.Count > 0 || CapacityTests.Count > 0;
 }
