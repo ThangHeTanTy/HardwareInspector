@@ -67,6 +67,9 @@ public sealed class MachineAssessment
     /// <summary>Kết luận bằng lời thường cho người mua: nên mua, thương lượng hay bỏ qua, kèm chi phí khắc phục.</summary>
     public PurchaseAdvice Advice { get; set; } = new();
 
+    /// <summary>Đối chiếu từng lời rao của người bán với thông số đọc được. Rỗng khi người dùng chưa nhập.</summary>
+    public List<Diagnostics.ClaimCheck> ClaimChecks { get; } = new();
+
     public ComponentAssessment? this[ComponentKind kind] =>
         Components.FirstOrDefault(c => c.Kind == kind);
 }

@@ -84,7 +84,8 @@ public static class ComponentModels
             case ComponentKind.Battery: Battery(b, spec); break;
             case ComponentKind.Display: Display(b, spec); break;
             case ComponentKind.Motherboard: Board(b, spec); break;
-            case ComponentKind.Ownership: Padlock(b, spec); break;
+            case ComponentKind.Ownership:
+            case ComponentKind.OperatingSystem: Padlock(b, spec); break;
             case ComponentKind.Cooling: Fan(b, new V3(0, 0.2, 0), 4.5, 9, Highlight.None); break;
             default: b.AddBox("plastic", new V3(0, 0.6, 0), new V3(1.2, 1.2, 1.2)); break;
         }

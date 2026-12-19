@@ -60,7 +60,7 @@ public static class RatingScale
         ComponentKind.Motherboard => S("Bo mạch chủ", "Motherboard"),
         ComponentKind.Firmware => S("BIOS & bảo mật", "BIOS & security"),
         ComponentKind.Cooling => S("Tản nhiệt", "Cooling"),
-        ComponentKind.OperatingSystem => S("Hệ điều hành", "Operating system"),
+        ComponentKind.OperatingSystem => S("Phần mềm & an toàn", "Software & safety"),
         ComponentKind.Ownership => S("Khoá & quyền sở hữu", "Ownership & locks"),
         _ => kind.ToString()
     };

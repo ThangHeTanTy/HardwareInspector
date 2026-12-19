@@ -39,6 +39,23 @@ bằng VNĐ (thay ổ, thay pin, thay keo tản nhiệt, thay bàn phím…) và
 FP32 và băng thông VRAM rồi so với thông số chính hãng của model card khai. Card đời thấp nạp vBIOS
 đổi tên hụt rất xa ở cả hai con số.
 
+**Đối chiếu lời rao:** tab *Lời người bán* — chép lại tin rao (CPU, RAM, ổ, card, màn, pin, "mới 100%"),
+viết kiểu gì cũng được ("i7 gen 8", "SSD 512 + HDD 1T", "15.6 FHD 144Hz"). Ứng dụng so với thông số đọc
+thẳng từ phần cứng: rao i7 mà máy là i5, rao 16 GB mà chỉ có 8 GB, rao SSD mà là ổ cơ, rao 2K mà tấm nền
+FHD, rao "mới 100%" mà ổ đã chạy hàng nghìn giờ — mỗi điểm sai thông số quan trọng là lý do *Không nên mua*,
+lệch nhỏ thành điểm trả giá.
+
+**Phần mềm nguy hiểm người bán để lại:** phần mềm điều khiển từ xa chạy ngầm (UltraViewer, TeamViewer,
+AnyDesk, RustDesk…), Remote Desktop đang mở, dấu vết crack KMS, file hosts trỏ trang ngân hàng về máy chủ lạ
+hoặc chặn cập nhật/diệt virus, proxy, chứng chỉ gốc lạ (đọc trộm HTTPS), Defender và Windows Update bị tắt.
+Gặp những thứ này thì cài lại Windows sạch trước khi đăng nhập bất kỳ tài khoản nào.
+
+**Ổ nhái, bộ đếm bị xoá, pin bị độ:** đọc mã hãng chip điều khiển NVMe (ổ mang tên Samsung mà chip
+Phison/Maxio là hàng dán nhãn), firmware Samsung SATA sai mẫu, ổ khai vài giờ chạy mà đã ghi hàng TB,
+pin khai dung lượng cao hơn thiết kế hoặc pin nhiều năm tuổi mà báo như mới.
+Bài **Dung lượng thật của ổ** (trong *Thử thiết bị*) lấp vùng trống bằng dữ liệu đánh số rồi đọc lại
+từng khối, không qua bộ đệm Windows — cách duy nhất bắt ổ SSD/USB/thẻ nhớ khai khống dung lượng.
+
 **Khoá doanh nghiệp:** phát hiện laptop còn đăng ký Windows Autopilot hoặc MDM của một tổ chức (cài lại
 Windows là bị khoá), tài khoản Entra ID, domain, Intel AMT, chống trộm Absolute/Computrace, BitLocker
 và mật khẩu BIOS.
@@ -200,11 +217,12 @@ Còn lại đều dùng P/Invoke trực tiếp tới API Windows — SMBIOS, EDI
 ## Quy trình sử dụng khuyến nghị
 
 1. **Bắt đầu kiểm tra** — quét toàn bộ, mất khoảng 20-40 giây
-2. Đọc tab **Mua hay không** và **Đối chiếu chéo** — đây là chỗ lộ ra sự không trung thực
-3. **Chạy tải nặng** 15 phút, rồi quay lại tab Linh kiện xem nhiệt độ dưới tải
-4. **Kiểm tra màn hình** trong phòng tối
-5. Làm hết tab **Kiểm tra tay** — danh sách này thay đổi theo những gì vừa phát hiện
-6. **Xuất biên bản** để lưu hoặc đưa người bán xem
+2. Chép tin rao của người bán vào tab **Lời người bán** rồi bấm *Đối chiếu*
+3. Đọc tab **Mua hay không** và **Đối chiếu chéo** — đây là chỗ lộ ra sự không trung thực
+4. **Chạy tải nặng** 15 phút, rồi quay lại tab Linh kiện xem nhiệt độ dưới tải
+5. **Kiểm tra màn hình** trong phòng tối; với ổ nghi ngờ, chạy **Dung lượng thật của ổ**
+6. Làm hết tab **Kiểm tra tay** — danh sách này thay đổi theo những gì vừa phát hiện
+7. **Xuất biên bản** để lưu hoặc đưa người bán xem
 
 ---
 

@@ -31,6 +31,9 @@ public sealed class PurchaseAdvisor
 
         CollectBlockers(snapshot, a, advice, Has);
         CollectConditions(snapshot, advice, Has);
+        foreach (var x in a.ClaimChecks.Where(x => x.Status == ClaimStatus.Mismatch && !x.Serious))
+            advice.Conditions.Add(S($"{x.Item} không đúng lời rao ({x.Claimed} → thực tế {x.Actual}) — dùng điểm này để trả giá.",
+                                    $"{x.Item} does not match the listing ({x.Claimed} → actually {x.Actual}) — use this to negotiate."));
         CollectCosts(snapshot, advice, Has);
         Decide(a, advice);
         return advice;
@@ -66,6 +69,13 @@ public sealed class PurchaseAdvisor
         if (Has("CPU-ES-001"))
             b.Add(S("CPU là mẫu kỹ thuật (ES/QS), không được bảo hành và có thể chạy không ổn định.",
                     "The CPU is an engineering sample (ES/QS) with no warranty and possible instability."));
+        if (Has("SSD-FAKE-001", "SSD-FAKE-002"))
+            b.Add(S("Ổ lưu trữ là hàng nhái hoặc khai khống dung lượng — dữ liệu ghi vào sẽ mất, và người bán đã cố tình lừa.",
+                    "The drive is counterfeit or fakes its capacity — data written to it gets lost, and the seller set out to deceive."));
+        var lies = a.ClaimChecks.Where(x => x.Status == ClaimStatus.Mismatch && x.Serious).Select(x => x.Item).ToList();
+        if (lies.Count > 0)
+            b.Add(S($"Máy thật không đúng lời rao ở: {string.Join(", ", lies)}. Người bán đã nói sai thông số — đừng tin các lời hứa khác của họ.",
+                    $"The machine does not match the listing for: {string.Join(", ", lies)}. The seller misstated the specs — do not trust their other promises either."));
         if (Has("SSD-NVME-001", "HDD-FAIL-001") && s.StorageDevices.Count == 1)
             b.Add(S("Ổ lưu trữ duy nhất của máy đang tự báo sắp hỏng — dữ liệu và hệ điều hành có thể mất bất cứ lúc nào.",
                     "The machine's only drive is reporting imminent failure — data and the OS can be lost at any moment."));
@@ -92,6 +102,23 @@ public sealed class PurchaseAdvisor
         if (!s.IsLaptop && (s.DeviceTests.ScreenOk == false || HasSeriousPixelDefects(s)))
             c.Add(S("Màn hình rời bài soi không đạt — trả giá riêng phần màn hoặc không lấy màn.",
                     "The external monitor failed the screen test — negotiate it separately or leave it out."));
+        if (has(new[] { "SSD-ODO-001" }))
+            c.Add(S("Bộ đếm giờ của ổ đã bị xoá — đừng tin lời \"ổ mới\", trả giá như ổ đã dùng.",
+                    "The drive's hour counter was wiped — do not believe \"new drive\" claims; pay a used-drive price."));
+        if (has(new[] { "BAT-FAKE-001", "BAT-RESET-001" }))
+            c.Add(S("Pin có dấu hiệu bị độ chip hoặc thay cell — chạy bài đo pin xả thật trước khi chốt giá.",
+                    "The battery shows signs of a reset chip or rebuilt cells — run the real drain test before agreeing a price."));
+        var sw = s.Software;
+        var rats = sw.RemoteTools.Where(t => t.AutoStart || t.Running).Select(t => t.Name).ToList();
+        if (rats.Count > 0)
+            c.Add(S($"Người bán gỡ {string.Join(", ", rats)} ngay trước mặt bạn — và bạn vẫn nên cài lại Windows sạch.",
+                    $"The seller uninstalls {string.Join(", ", rats)} in front of you — and you should still clean-install Windows."));
+        if (has(new[] { "SW-HOSTS-001", "SW-CERT-001", "SW-PROXY-001", "SW-DEF-001", "SW-CRACK-001", "SW-HOSTS-002" }) || rats.Count > 0)
+            c.Add(S("Cài lại Windows sạch (xoá hết phân vùng) trước khi đăng nhập ngân hàng, ví điện tử, email trên máy này.",
+                    "Clean-install Windows (delete all partitions) before signing in to banking, e-wallets or email on this machine."));
+        if (has(new[] { "SW-CRACK-001" }))
+            c.Add(S("Windows đang dùng crack — nếu người bán rao \"Win bản quyền\" thì trừ tiền key.",
+                    "Windows runs on a crack — if the seller advertised \"genuine Windows\", deduct the price of a key."));
         if (!s.OperatingSystem.IsActivated)
             c.Add(S("Hỏi rõ Windows có bản quyền không — hiện chưa kích hoạt.",
                     "Ask whether Windows is licensed — it is not activated right now."));

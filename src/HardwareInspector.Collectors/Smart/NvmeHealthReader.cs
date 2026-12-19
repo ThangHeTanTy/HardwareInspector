@@ -100,5 +100,49 @@ internal static class NvmeHealthReader
         d.ErrorLogEntries = (long)Read64(log, 176);
     }
 
+    private const uint NvmeDataTypeIdentify = 1;
+    private const uint NvmeIdentifyCnsController = 1;
+    private const int IdentifySize = 4096;
+
+    /// <summary>
+    /// Đọc Identify Controller (CNS 1): mã hãng PCI, mã hãng subsystem và tên model mà
+    /// chính bộ điều khiển khai. Ổ nhái dán nhãn Samsung vẫn khai mã của hãng chip thật bên trong.
+    /// </summary>
+    public static bool TryReadIdentify(StorageDeviceInfo device)
+    {
+        using var handle = StorageNativeMethods.OpenPhysicalDrive(device.DeviceIndex);
+        if (handle is null) return false;
+
+        var buffer = new byte[DataOffsetInBuffer + IdentifySize];
+        BitConverter.GetBytes(StorageDeviceProtocolSpecificProperty).CopyTo(buffer, 0);
+        BitConverter.GetBytes(PropertyStandardQuery).CopyTo(buffer, 4);
+        var p = PropertyQueryHeaderSize;
+        BitConverter.GetBytes(ProtocolTypeNvme).CopyTo(buffer, p + 0);
+        BitConverter.GetBytes(NvmeDataTypeIdentify).CopyTo(buffer, p + 4);
+        BitConverter.GetBytes(NvmeIdentifyCnsController).CopyTo(buffer, p + 8);
+        BitConverter.GetBytes(0u).CopyTo(buffer, p + 12);
+        BitConverter.GetBytes((uint)ProtocolSpecificDataSize).CopyTo(buffer, p + 16);
+        BitConverter.GetBytes((uint)IdentifySize).CopyTo(buffer, p + 20);
+
+        try
+        {
+            if (!StorageNativeMethods.DeviceIoControl(
+                    handle, StorageNativeMethods.IoctlStorageQueryProperty,
+                    buffer, (uint)buffer.Length, buffer, (uint)buffer.Length,
+                    out var returned, nint.Zero) || returned < DataOffsetInBuffer + 72)
+                return false;
+        }
+        catch { return false; }
+
+        var o = DataOffsetInBuffer;
+        var vid = BitConverter.ToUInt16(buffer, o);
+        if (vid is 0 or 0xFFFF) return false;
+        device.NvmePciVendorId = vid;
+        device.NvmeSubsystemVendorId = BitConverter.ToUInt16(buffer, o + 2);
+        var model = System.Text.Encoding.ASCII.GetString(buffer, o + 24, 40).Trim('\0', ' ');
+        if (model.Length > 0) device.NvmeIdentifyModel = model;
+        return true;
+    }
+
     private static ulong Read64(byte[] buffer, int offset) => BitConverter.ToUInt64(buffer, offset);
 }

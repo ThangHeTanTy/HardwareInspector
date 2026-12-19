@@ -593,6 +593,82 @@
         </Border>
       </TabItem>
 
+      <!-- Tab: Đối chiếu lời rao của người bán -->
+      <TabItem Header="{Binding [Tab.Claims], Source={StaticResource Ui}}">
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+          <ScrollViewer>
+            <StackPanel>
+              <TextBlock Text="{Binding [Claims.Eyebrow], Source={StaticResource Ui}}" Style="{StaticResource Eyebrow}" />
+              <TextBlock Text="{Binding [Claims.Intro], Source={StaticResource Ui}}" Style="{StaticResource Dim}"
+                         TextWrapping="Wrap" Margin="0,6,0,12" />
+              <Grid MaxWidth="760" HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" MinWidth="360" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="{Binding [Claims.Cpu], Source={StaticResource Ui}}" VerticalAlignment="Center" Margin="0,0,12,6" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ClaimCpu, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" Padding="6,4"
+                         ToolTip="{Binding [Claims.Cpu.Tip], Source={StaticResource Ui}}" />
+                <TextBlock Grid.Row="1" Text="{Binding [Claims.Ram], Source={StaticResource Ui}}" VerticalAlignment="Center" Margin="0,0,12,6" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ClaimRam, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" Padding="6,4"
+                         ToolTip="{Binding [Claims.Ram.Tip], Source={StaticResource Ui}}" />
+                <TextBlock Grid.Row="2" Text="{Binding [Claims.Storage], Source={StaticResource Ui}}" VerticalAlignment="Center" Margin="0,0,12,6" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ClaimStorage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" Padding="6,4"
+                         ToolTip="{Binding [Claims.Storage.Tip], Source={StaticResource Ui}}" />
+                <TextBlock Grid.Row="3" Text="{Binding [Claims.Gpu], Source={StaticResource Ui}}" VerticalAlignment="Center" Margin="0,0,12,6" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ClaimGpu, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" Padding="6,4"
+                         ToolTip="{Binding [Claims.Gpu.Tip], Source={StaticResource Ui}}" />
+                <TextBlock Grid.Row="4" Text="{Binding [Claims.Screen], Source={StaticResource Ui}}" VerticalAlignment="Center" Margin="0,0,12,6" />
+                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ClaimScreen, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" Padding="6,4"
+                         ToolTip="{Binding [Claims.Screen.Tip], Source={StaticResource Ui}}" />
+                <TextBlock Grid.Row="5" Text="{Binding [Claims.Battery], Source={StaticResource Ui}}" VerticalAlignment="Center" Margin="0,0,12,6" />
+                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding ClaimBattery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" Padding="6,4"
+                         ToolTip="{Binding [Claims.Battery.Tip], Source={StaticResource Ui}}" />
+                <TextBlock Grid.Row="6" Text="{Binding [Claims.Condition], Source={StaticResource Ui}}" VerticalAlignment="Center" Margin="0,0,12,6" />
+                <ComboBox Grid.Row="6" Grid.Column="1" HorizontalAlignment="Left" MinWidth="240" Margin="0,0,0,6"
+                          SelectedIndex="{Binding ClaimConditionIndex, Mode=TwoWay}">
+                  <ComboBoxItem Content="{Binding [Claims.Cond.NotStated], Source={StaticResource Ui}}" />
+                  <ComboBoxItem Content="{Binding [Claims.Cond.New], Source={StaticResource Ui}}" />
+                  <ComboBoxItem Content="{Binding [Claims.Cond.LikeNew], Source={StaticResource Ui}}" />
+                  <ComboBoxItem Content="{Binding [Claims.Cond.Used], Source={StaticResource Ui}}" />
+                </ComboBox>
+              </Grid>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,14">
+                <Button Content="{Binding [Claims.Check], Source={StaticResource Ui}}" Command="{Binding CheckClaimsCommand}" />
+                <Button Content="{Binding [Claims.Clear], Source={StaticResource Ui}}" Command="{Binding ClearClaimsCommand}" Margin="8,0,0,0" />
+              </StackPanel>
+
+              <TextBlock Text="{Binding ClaimSummary}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" />
+              <ItemsControl ItemsSource="{Binding ClaimChecks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border CornerRadius="8" Padding="14,10" Margin="0,0,0,8" BorderThickness="1"
+                            BorderBrush="{Binding ColorHex, Converter={StaticResource HexToBrush}}">
+                      <StackPanel>
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontWeight="Bold"
+                                     Foreground="{Binding ColorHex, Converter={StaticResource HexToBrush}}" />
+                          <TextBlock Text="{Binding Item}" FontWeight="Bold" FontSize="14" />
+                        </DockPanel>
+                        <TextBlock TextWrapping="Wrap" Margin="0,4,0,0"><Run Text="{Binding [Claims.Said], Source={StaticResource Ui}, Mode=OneWay}" Foreground="#9AA0AA" /><Run Text=" " /><Run Text="{Binding Claimed, Mode=OneWay}" /></TextBlock>
+                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding [Claims.Real], Source={StaticResource Ui}, Mode=OneWay}" Foreground="#9AA0AA" /><Run Text=" " /><Run Text="{Binding Actual, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                        <TextBlock Text="{Binding Note}" Style="{StaticResource Dim}" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0"
+                                   Visibility="{Binding Note, Converter={StaticResource NullToVisibility}}" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </TabItem>
+
       <!-- Tab: So sánh các máy đã đi xem -->
       <TabItem Header="{Binding [Tab.Compare], Source={StaticResource Ui}}">
         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
